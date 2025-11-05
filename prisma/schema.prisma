@@ -1,0 +1,101 @@
+// Prisma Schema - Database Design Example
+// Demonstrates: Schema design, relationships, indexes
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Creator {
+  id                String             @id @default(uuid())
+  firstName         String
+  lastName          String
+  name              String
+  email             String             @unique
+  password          String
+  phoneNumber       String?
+  termsAccepted     Boolean            @default(false)
+  termsAcceptedAt   DateTime?
+  applicationStatus ApplicationStatus? @default(PENDING)
+  isActive          Boolean            @default(false)
+  commissionRate    Int                @default(70)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  links              Link[]
+  dailyAnalytics    DailyAnalytics[]
+  impactTransactions ImpactTransaction[]
+
+  @@index([email])
+  @@index([applicationStatus])
+  @@index([isActive])
+}
+
+model Link {
+  id                 String              @id @default(uuid())
+  creatorId          String
+  destinationUrl     String
+  shortLink          String
+  clicks             Int                 @default(0)
+  conversions        Int                 @default(0)
+  revenue            Decimal             @default(0)
+  isActive           Boolean             @default(true)
+  createdAt          DateTime            @default(now())
+  
+  creator            Creator             @relation(fields: [creatorId], references: [id])
+  impactTransactions ImpactTransaction[]
+
+  @@index([creatorId])
+}
+
+model DailyAnalytics {
+  id                  String   @id @default(uuid())
+  creatorId           String
+  date                DateTime
+  clicks              Int      @default(0)
+  conversions         Int      @default(0)
+  commissionableSales Decimal  @default(0)
+  commissionEarned    Decimal  @default(0)
+  createdAt           DateTime @default(now())
+
+  creator             Creator  @relation(fields: [creatorId], references: [id])
+
+  @@unique([creatorId, date])
+  @@index([creatorId, date])
+  @@index([date])
+}
+
+model ImpactTransaction {
+  id                    String   @id @default(uuid())
+  creatorId             String
+  impactTransactionId   String   @unique
+  transactionDate       DateTime
+  saleAmount            Decimal  @default(0)
+  grossCommission       Decimal  @default(0)
+  netCommission         Decimal  @default(0)
+  status                String
+  actionType            String   @default("SALE")
+  productName           String?
+  campaignName          String?
+  linkId                String?
+  syncedAt              DateTime @default(now())
+
+  creator               Creator  @relation(fields: [creatorId], references: [id])
+  link                  Link?    @relation(fields: [linkId], references: [id])
+
+  @@index([creatorId, transactionDate])
+  @@index([transactionDate])
+  @@index([impactTransactionId])
+  @@index([status])
+}
+
+enum ApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
